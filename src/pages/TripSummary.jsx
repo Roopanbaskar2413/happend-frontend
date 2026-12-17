@@ -5,6 +5,8 @@ import { getStays } from "../api/stays.js";
 import { savePlan, updateSavedPlan } from "../api/savedPlans.js";
 import { useAuth } from "../context/AuthContext.jsx";
 import { humanizeSlug } from "../utils/text.js";
+import ExternalLink from "../components/common/ExternalLink.jsx";
+import { safeHref } from "../utils/url.js";
 
 const COST_KINDS = new Set(["place", "meal"]);
 
@@ -215,10 +217,10 @@ export default function TripSummary() {
                 {Math.round(opt.duration_min / 60)}h · {opt.frequency}
               </p>
               {opt.notes && <p className="summary-card__notes">{opt.notes}</p>}
-              {opt.booking_url ? (
-                <a className="summary-card__book-btn" href={opt.booking_url} target="_blank" rel="noreferrer">
+              {safeHref(opt.booking_url) ? (
+                <ExternalLink className="summary-card__book-btn" href={opt.booking_url}>
                   {bookingLabel(opt.booking_url, `Book this ${planRequest.transport_mode} →`)}
-                </a>
+                </ExternalLink>
               ) : (
                 <p className="summary-card__no-link">
                   No online booking for this option — arrange it locally when you arrive.
@@ -241,11 +243,7 @@ export default function TripSummary() {
                       {Math.round(opt.duration_min / 60)}h · {opt.frequency}
                     </p>
                     {opt.notes && <p className="summary-card__notes">{opt.notes}</p>}
-                    {opt.booking_url && (
-                      <a href={opt.booking_url} target="_blank" rel="noreferrer">
-                        {bookingLabel(opt.booking_url, "Book")}
-                      </a>
-                    )}
+                    <ExternalLink href={opt.booking_url}>{bookingLabel(opt.booking_url, "Book")}</ExternalLink>
                   </div>
                 ))}
               </div>
@@ -270,11 +268,7 @@ export default function TripSummary() {
                   <span>₹{t.cost_per_day}/day</span>
                 </div>
                 {t.notes && <p className="summary-card__notes">{t.notes}</p>}
-                {t.booking_url && (
-                  <a href={t.booking_url} target="_blank" rel="noreferrer">
-                    {bookingLabel(t.booking_url, "Find options")}
-                  </a>
-                )}
+                <ExternalLink href={t.booking_url}>{bookingLabel(t.booking_url, "Find options")}</ExternalLink>
               </div>
             ))}
           </div>

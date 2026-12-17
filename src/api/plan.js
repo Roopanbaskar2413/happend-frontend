@@ -1,4 +1,5 @@
 import { API_BASE_URL as BASE_URL } from "./config.js";
+import { ApiError, detailToMessage } from "./errors.js";
 
 export async function createPlan(planRequest) {
   const res = await fetch(`${BASE_URL}/plan`, {
@@ -9,7 +10,7 @@ export async function createPlan(planRequest) {
   });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    throw new Error(body.detail || `POST /plan failed: ${res.status}`);
+    throw new ApiError(detailToMessage(body.detail, `POST /plan failed: ${res.status}`), res.status);
   }
   return res.json();
 }

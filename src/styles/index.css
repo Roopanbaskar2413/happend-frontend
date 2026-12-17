@@ -4281,3 +4281,36 @@ h1, h2, h3 {
   height: 100%;
   border: 0;
 }
+
+/* AI Guide: inline sign-in and limit notices */
+.guide-signin {
+  padding: 14px;
+  border-top: 1px solid #ECE1D2;
+  background: #fff;
+}
+
+.guide-signin__lead {
+  margin: 0 0 10px;
+  font-size: 0.88rem;
+  color: #3a2e26;
+}
+
+.guide-chat__notice {
+  margin: 0;
+  padding: 8px 14px;
+  font-size: 0.8rem;
+  color: #8a5a00;
+  background: #fff8e1;
+  border-top: 1px solid #ECE1D2;
+}
+
+.guide-chat__counter {
+  flex-shrink: 0;
+  font-size: 0.75rem;
+  color: #9a8c7c;
+}
+
+.guide-chat__counter--over {
+  color: #b42318;
+  font-weight: 600;
+}

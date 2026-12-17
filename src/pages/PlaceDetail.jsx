@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { getAmenities, getFood, getPlaces } from "../api/places.js";
 import { formatWindows, WEEKDAY_NAMES } from "../utils/time.js";
 import { humanizeSlug } from "../utils/text.js";
+import ExternalLink from "../components/common/ExternalLink.jsx";
 
 const GROUP_LABELS = { solo: "Solo", couple: "Couple", family: "Family", friends: "Friends" };
 const SLOT_LABELS = {
@@ -191,11 +192,7 @@ export default function PlaceDetail() {
               <a href={`https://www.google.com/maps?q=${entry.lat},${entry.lng}`} target="_blank" rel="noreferrer">
                 Open in Maps
               </a>
-              {entry.booking_url && (
-                <a href={entry.booking_url} target="_blank" rel="noreferrer">
-                  Book
-                </a>
-              )}
+              <ExternalLink href={entry.booking_url}>Book</ExternalLink>
             </div>
           </>
         )}

@@ -1,4 +1,5 @@
 import { API_BASE_URL as BASE_URL } from "./config.js";
+import { ApiError, detailToMessage } from "./errors.js";
 
 // `planRequest` as stored/passed around the frontend never carries `city`
 // (it's tracked as a sibling field everywhere else) but the backend's
@@ -17,7 +18,7 @@ export async function replan({ city, itinerary, planRequest, disruption }) {
   });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    throw new Error(body.detail || `POST /replan failed: ${res.status}`);
+    throw new ApiError(detailToMessage(body.detail, `POST /replan failed: ${res.status}`), res.status);
   }
   return res.json();
 }
