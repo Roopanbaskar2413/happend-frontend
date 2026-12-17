@@ -1,9 +1,10 @@
 import { API_BASE_URL as BASE_URL } from "./config.js";
+import { ApiError, detailToMessage } from "./errors.js";
 
 async function handle(res) {
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    throw new Error(body.detail || `request failed: ${res.status}`);
+    throw new ApiError(detailToMessage(body.detail, `request failed: ${res.status}`), res.status);
   }
   return res.json();
 }

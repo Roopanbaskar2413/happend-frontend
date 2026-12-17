@@ -4,6 +4,7 @@ import { getStays, logStaySelection } from "../api/stays.js";
 import { createPlan } from "../api/plan.js";
 import { StarIcon } from "../components/icons/TravelIcons.jsx";
 import { humanizeSlug } from "../utils/text.js";
+import ExternalLink from "../components/common/ExternalLink.jsx";
 
 const BAND_LABELS = { low: "Low", mid: "Mid", high: "High" };
 
@@ -162,15 +163,10 @@ export default function SelectStay() {
                     >
                       {selectedStayId === stay.id ? "Selected ✓" : "Select"}
                     </button>
-                    {selectedStayId === stay.id && stay.booking_url && (
-                      <a
-                        href={stay.booking_url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="stay-card__book-link"
-                      >
+                    {selectedStayId === stay.id && (
+                      <ExternalLink href={stay.booking_url} className="stay-card__book-link">
                         Book this stay ↗
-                      </a>
+                      </ExternalLink>
                     )}
                   </div>
                 </div>

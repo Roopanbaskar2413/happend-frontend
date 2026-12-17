@@ -13,10 +13,13 @@ import { getAmenities, getFood, getPlaces } from "../api/places.js";
 import { replan as replanApi } from "../api/replan.js";
 import { updateSavedPlan } from "../api/savedPlans.js";
 import { createMemory, uploadPhoto } from "../api/memories.js";
-import { chatWithGuide } from "../api/guide.js";
+import { chatWithGuide, GuideError, GUIDE_MAX_MESSAGE_CHARS } from "../api/guide.js";
+import GuideSignIn from "../components/guide/GuideSignIn.jsx";
+import { useAuth } from "../context/AuthContext.jsx";
 import { formatTime12h, formatWindows } from "../utils/time.js";
 import { CameraIcon, CompassIcon, FootprintsIcon, CycleIcon, AutoIcon, MotorbikeIcon } from "../components/icons/TravelIcons.jsx";
 import AIMascot from "../components/icons/AIMascot.jsx";
+import ExternalLink from "../components/common/ExternalLink.jsx";
 
 const WEEKDAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const CONNECTOR_KINDS = new Set(["travel", "transfer"]);
@@ -776,16 +779,8 @@ function ItemCard({ item, editable, catalogEntry, weekday, onSkip, onUndo, onAdd
           {item.notes && <p className="itin-card__notes">{item.notes}</p>}
           {item.warning && <p className="itin-card__warning">{item.warning}</p>}
           <div className="itin-card__links">
-            {item.map_url && (
-              <a href={item.map_url} target="_blank" rel="noreferrer">
-                Map
-              </a>
-            )}
-            {item.booking_url && (
-              <a href={item.booking_url} target="_blank" rel="noreferrer">
-                Book
-              </a>
-            )}
+            <ExternalLink href={item.map_url}>Map</ExternalLink>
+            <ExternalLink href={item.booking_url}>Book</ExternalLink>
             {onSetNote && !isSkipped && (
               <button type="button" className="itin-card__note-btn" onClick={() => setEditingNote((o) => !o)}>
                 {item.userNote ? "Edit note" : "Add Notes"}
@@ -1112,7 +1107,7 @@ function toGuideItem(item) {
 // model picks *what* the user means, but every actual schedule change still
 // goes through the same opening-hours/feasibility checks, so it can't
 // produce an itinerary the rest of the app wouldn't also allow.
-function GuideChat({
+export function GuideChat({
   city,
   itineraryRef,
   dayIndex,
@@ -1128,6 +1123,12 @@ function GuideChat({
   const [contents, setContents] = useState([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
+  const { user, loading: authLoading } = useAuth();
+  // Set when the server says the session is gone (401) even though the app
+  // thought the user was signed in; cleared once they sign in again.
+  const [needsSignIn, setNeedsSignIn] = useState(false);
+  // A short, non-chat notice under the messages (rate limit, too long).
+  const [notice, setNotice] = useState(null);
   const [expanded, setExpanded] = useState(null); // the suggestion card currently showing detail + add/no
   // Which category (place/meal) has been picked per message index -- when a
   // message's suggestions span both, show category chips first and only
@@ -1237,9 +1238,10 @@ function GuideChat({
   async function runTurn(startContents) {
     setBusy(true);
     let pendingMakeRoom = null;
+    let step = 0;
     try {
       let contentsSoFar = startContents;
-      for (let step = 0; step < GUIDE_MAX_STEPS; step++) {
+      for (step = 0; step < GUIDE_MAX_STEPS; step++) {
         // Read fresh from the ref on every iteration -- an earlier step in
         // this same turn (e.g. a remove_place) may have already changed the
         // itinerary, and the next step must see that change, not a snapshot
@@ -1281,8 +1283,28 @@ function GuideChat({
         { role: "assistant", text: "That's a lot of steps for one request — could you break it into smaller asks?" },
       ]);
     } catch (err) {
-      console.error("guide chat failed:", err);
-      setDisplayMessages((m) => [...m, { role: "assistant", text: GUIDE_TROUBLE_REPLY }]);
+      if (err instanceof GuideError && err.kind === "auth") {
+        setNeedsSignIn(true);
+      } else if (err instanceof GuideError && err.kind !== "unknown") {
+        setNotice(err.message);
+      } else {
+        console.error("guide chat failed:", err);
+        setDisplayMessages((m) => [...m, { role: "assistant", text: GUIDE_TROUBLE_REPLY }]);
+      }
+      // The last user turn never got an answer. Drop it from the model's
+      // history so a retry doesn't send it twice, and put the text back in
+      // the box so the user doesn't have to type it again.
+      // Only when the very first request failed: after that, tool calls
+      // may already have changed the itinerary, so replaying is unsafe.
+      const lastUser = startContents[startContents.length - 1];
+      const lastText = lastUser?.role === "user" ? lastUser.parts?.[0]?.text : null;
+      if (step === 0 && typeof lastText === "string") {
+        setContents(startContents.slice(0, -1));
+        setDisplayMessages((m) =>
+          m.length > 0 && m[m.length - 1].role === "user" && m[m.length - 1].text === lastText ? m.slice(0, -1) : m
+        );
+        setInput(lastText);
+      }
     } finally {
       setBusy(false);
     }
@@ -1345,9 +1367,21 @@ function GuideChat({
     return false;
   }
 
+  const tooLong = input.length > GUIDE_MAX_MESSAGE_CHARS;
+  const showSignIn = !authLoading && (!user || needsSignIn);
+
+  useEffect(() => {
+    if (user) setNeedsSignIn(false);
+  }, [user]);
+
   function handleSend() {
     const text = input.trim();
-    if (!text || busy) return;
+    if (!text || busy || showSignIn) return;
+    if (text.length > GUIDE_MAX_MESSAGE_CHARS) {
+      setNotice(`That message is too long. Keep it under ${GUIDE_MAX_MESSAGE_CHARS} characters.`);
+      return;
+    }
+    setNotice(null);
     setInput("");
     setDisplayMessages((m) => [...m, { role: "user", text }]);
 
@@ -1457,11 +1491,9 @@ function GuideChat({
                       <div className="guide-stay-card__meta">
                         {s.area.replace(/_/g, " ")} · {s.price_band} · ₹{s.price_per_night}/night · ★ {s.rating}
                       </div>
-                      {s.booking_url && (
-                        <a href={s.booking_url} target="_blank" rel="noreferrer" className="guide-stay-card__link">
-                          View
-                        </a>
-                      )}
+                      <ExternalLink href={s.booking_url} className="guide-stay-card__link">
+                        View
+                      </ExternalLink>
                     </div>
                   ))}
                 </div>
@@ -1585,27 +1617,42 @@ function GuideChat({
           </div>
         )}
       </div>
-      <div className="guide-chat__input-row">
-        <input
-          type="text"
-          placeholder="e.g. add the museum, remove the boat house…"
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && handleSend()}
-          disabled={busy}
-        />
-        <button
-          type="button"
-          className="guide-chat__send"
-          onClick={handleSend}
-          disabled={busy || !input.trim()}
-          aria-label="Send message"
-        >
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M4 12h15M13 6l6 6-6 6" />
-          </svg>
-        </button>
-      </div>
+      {notice && !showSignIn && (
+        <p className="guide-chat__notice" role="status">
+          {notice}
+        </p>
+      )}
+      {showSignIn ? (
+        <GuideSignIn message={needsSignIn && user ? "Your session ended. Sign in again to keep chatting." : undefined} />
+      ) : (
+        <div className="guide-chat__input-row">
+          <input
+            type="text"
+            aria-label="Message the AI guide"
+            placeholder="e.g. add the museum, remove the boat house…"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && handleSend()}
+            disabled={busy}
+          />
+          {input.length > GUIDE_MAX_MESSAGE_CHARS - 200 && (
+            <span className={`guide-chat__counter${tooLong ? " guide-chat__counter--over" : ""}`} aria-live="polite">
+              {input.length}/{GUIDE_MAX_MESSAGE_CHARS}
+            </span>
+          )}
+          <button
+            type="button"
+            className="guide-chat__send"
+            onClick={handleSend}
+            disabled={busy || !input.trim() || tooLong}
+            aria-label="Send message"
+          >
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M4 12h15M13 6l6 6-6 6" />
+            </svg>
+          </button>
+        </div>
+      )}
     </div>
   );
 }

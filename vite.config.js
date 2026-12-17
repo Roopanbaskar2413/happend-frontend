@@ -13,6 +13,19 @@ export default defineConfig({
       },
     },
   },
+  // Unit tests (Vitest + React Testing Library). The Playwright e2e specs
+  // live in tests/e2e and run separately with `npm run test:e2e`.
+  test: {
+    environment: "jsdom",
+    globals: true,
+    setupFiles: ["./src/test/setup.js"],
+    include: ["src/**/*.test.{js,jsx}"],
+    css: false,
+    coverage: {
+      include: ["src/**/*.{js,jsx}"],
+      exclude: ["src/**/*.test.{js,jsx}", "src/test/**", "src/main.jsx"],
+    },
+  },
   // `vite preview` (used to serve the production build) has its own proxy
   // config, separate from the dev server's — needs the same entry.
   preview: {

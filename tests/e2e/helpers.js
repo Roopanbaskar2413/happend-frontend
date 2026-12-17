@@ -22,3 +22,37 @@ export async function dragHandleOnto(page, fromCard, toCard) {
   await page.mouse.move(toBox.x + 10, toBox.y + toBox.height - 5, { steps: 5 });
   await page.mouse.up();
 }
+
+// A fresh address per test, so runs never collide on "email already registered".
+export function uniqueEmail(prefix = "e2e") {
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`;
+}
+
+export const TEST_PASSWORD = "correct-horse-42";
+
+export async function signUpViaUi(page, email, password = TEST_PASSWORD) {
+  await page.goto("/signup");
+  await page.fill("form.planner-form input[type=email]", email);
+  await page.fill("form.planner-form input[type=password]", password);
+  await page.click("form.planner-form button[type=submit]");
+  await page.waitForURL("**/trips");
+}
+
+export async function logInViaUi(page, email, password = TEST_PASSWORD) {
+  await page.goto("/login");
+  await page.fill("form.planner-form input[type=email]", email);
+  await page.fill("form.planner-form input[type=password]", password);
+  await page.click("form.planner-form button[type=submit]");
+}
+
+export async function logOut(page) {
+  await page.click("button:has-text('Log out')");
+}
+
+// Generates a plan, goes to the summary page and saves it while signed in.
+export async function saveGeneratedPlan(page) {
+  await generatePlan(page);
+  await page.click("button:has-text('Looks good')");
+  await page.click("button:has-text('Save & remind me')");
+  await page.waitForSelector(".save-plan__confirmation");
+}

@@ -10,3 +10,6 @@ dist/
 /test-results/
 /playwright-report/
 /playwright/.cache/
+
+# Unit test coverage
+/coverage/
