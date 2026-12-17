@@ -6,6 +6,8 @@ const BACKEND_PYTHON = `${BACKEND_DIR}/.venv/bin/uvicorn`;
 
 export default defineConfig({
   testDir: "./tests/e2e",
+  // Makes the shared test accounts once per run (see global-setup.js).
+  globalSetup: "./tests/e2e/global-setup.js",
   fullyParallel: false, // tests share one backend SQLite db; parallel writers would race
   retries: process.env.CI ? 1 : 0,
   reporter: [["html", { open: "never" }], ["list"]],

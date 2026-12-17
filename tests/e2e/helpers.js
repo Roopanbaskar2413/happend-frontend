@@ -1,3 +1,5 @@
+import { TEST_PASSWORD } from "./accounts.js";
+
 // Shared setup used by most specs: run the planner form through to a fresh,
 // unsaved itinerary (own-stay toggle keeps it deterministic -- no live stay
 // picker results to depend on).
@@ -23,12 +25,7 @@ export async function dragHandleOnto(page, fromCard, toCard) {
   await page.mouse.up();
 }
 
-// A fresh address per test, so runs never collide on "email already registered".
-export function uniqueEmail(prefix = "e2e") {
-  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`;
-}
-
-export const TEST_PASSWORD = "correct-horse-42";
+export { TEST_PASSWORD, uniqueEmail, testAccounts } from "./accounts.js";
 
 export async function signUpViaUi(page, email, password = TEST_PASSWORD) {
   await page.goto("/signup");
